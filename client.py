@@ -4,6 +4,51 @@ import socket
 HOST = "127.0.0.1"
 PORT = 65432
 
+#This method continously listens to any incoming messages and formats them
+def receive_message(client):
+    buffer = " " #initialising the buffer 
+    while True:
+        try:
+            data = client.recv(1024).decode() #Storing recieved data
+            if not data: #exception handling
+                print("\nServer closed the connection.")
+                break
+
+            buffer += data #incrementing the buffer to include the data
+            while "\n" in buffer: #Creating a condition when having a new line
+                line, buffer = buffer.split("\n",1)
+                handle_message(line.strip())
+        except (ConnectionResetError, OSError):
+            break
+            
+#This method handles the incoming messages from the server amd parses them
+def handle_message(line):
+    if not line:
+        return
+
+    section = line.split(" ",1)
+    command = section[0]
+    data = section[1] if len(section)>1 else ""
+
+    #Now to format the messages:
+    if command == "OK":
+        print(f"\n[Server]: {data}")
+    elif command == "ERROR"
+        print(f"\n[Error]: {data}")
+    elif command == "MSG"
+        msg_section = data.split(" ",1)
+        if len(msg_section) == 2:
+            sender, text = msg_section
+            print(f"\n{sender}: {text}")
+    elif command == "USERS":
+        print(f"\n[Online Users]: {data}")
+    elif command == "JOINED":
+        print(f"\n* {data} has joined the chat!")
+    elif command == "LEFT":
+        print(f"\n* {data} has left the chat!")
+    else:
+        print(f"\n{line}")
+
 def start_client():
     client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
@@ -11,13 +56,23 @@ def start_client():
         client.connect((HOST, PORT))
         print("Connected to the server!")
 
+        #Adding the LOGIN section
+        username = input("Enter your username: ")
+        client.sendAll(f"LOGIN {username}\n".encode())
+
         while True:
             message = input("Enter a message (or 'quit' to exit): ")
 
             if message.lower() == "quit":
+                client.sendAll("QUIT\n".encode())
                 break
 
-            client.sendall(message.encode())
+            if message.lower() == "list":
+                new_message = "LIST\n"
+            else:
+                new_message = f"MSG {message}\n"
+
+            client.sendall(new_message.encode())
             print("Message sent!")
 
     except ConnectionRefusedError:
