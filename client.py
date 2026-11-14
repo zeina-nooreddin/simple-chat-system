@@ -1,53 +1,64 @@
 
 import socket
+import threading
 
 HOST = "127.0.0.1"
 PORT = 65432
 
-#This method continously listens to any incoming messages and formats them
 def receive_message(client):
-    buffer = " " #initialising the buffer 
+    buffer = ""
+
     while True:
         try:
-            data = client.recv(1024).decode() #Storing recieved data
-            if not data: #exception handling
+            data = client.recv(1024).decode()
+
+            if not data:
                 print("\nServer closed the connection.")
                 break
 
-            buffer += data #incrementing the buffer to include the data
-            while "\n" in buffer: #Creating a condition when having a new line
-                line, buffer = buffer.split("\n",1)
+            buffer += data
+
+            while "\n" in buffer:
+                line, buffer = buffer.split("\n", 1)
                 handle_message(line.strip())
+
         except (ConnectionResetError, OSError):
             break
-            
-#This method handles the incoming messages from the server amd parses them
+
+
 def handle_message(line):
     if not line:
         return
 
-    section = line.split(" ",1)
+    section = line.split(" ", 1)
     command = section[0]
-    data = section[1] if len(section)>1 else ""
+    data = section[1] if len(section) > 1 else ""
 
-    #Now to format the messages:
     if command == "OK":
         print(f"\n[Server]: {data}")
-    elif command == "ERROR"
+
+    elif command == "ERROR":
         print(f"\n[Error]: {data}")
-    elif command == "MSG"
-        msg_section = data.split(" ",1)
+
+    elif command == "MSG":
+        msg_section = data.split(" ", 1)
+
         if len(msg_section) == 2:
             sender, text = msg_section
             print(f"\n{sender}: {text}")
+
     elif command == "USERS":
         print(f"\n[Online Users]: {data}")
+
     elif command == "JOINED":
         print(f"\n* {data} has joined the chat!")
+
     elif command == "LEFT":
         print(f"\n* {data} has left the chat!")
+
     else:
         print(f"\n{line}")
+
 
 def start_client():
     client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -56,15 +67,21 @@ def start_client():
         client.connect((HOST, PORT))
         print("Connected to the server!")
 
-        #Adding the LOGIN section
+        thread = threading.Thread(
+            target=receive_message,
+            args=(client,),
+            daemon=True
+        )
+        thread.start()
+
         username = input("Enter your username: ")
-        client.sendAll(f"LOGIN {username}\n".encode())
+        client.sendall(f"LOGIN {username}\n".encode())
 
         while True:
             message = input("Enter a message (or 'quit' to exit): ")
 
             if message.lower() == "quit":
-                client.sendAll("QUIT\n".encode())
+                client.sendall("QUIT\n".encode())
                 break
 
             if message.lower() == "list":
