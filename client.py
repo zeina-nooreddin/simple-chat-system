@@ -33,9 +33,9 @@ def handle_message(line):
     #Now to format the messages:
     if command == "OK":
         print(f"\n[Server]: {data}")
-    elif command == "ERROR"
+    elif command == "ERROR":
         print(f"\n[Error]: {data}")
-    elif command == "MSG"
+    elif command == "MSG":
         msg_section = data.split(" ",1)
         if len(msg_section) == 2:
             sender, text = msg_section
@@ -58,13 +58,13 @@ def start_client():
 
         #Adding the LOGIN section
         username = input("Enter your username: ")
-        client.sendAll(f"LOGIN {username}\n".encode())
+        client.sendall(f"LOGIN {username}\n".encode())
 
         while True:
             message = input("Enter a message (or 'quit' to exit): ")
 
             if message.lower() == "quit":
-                client.sendAll("QUIT\n".encode())
+                client.sendall("QUIT\n".encode())
                 break
 
             if message.lower() == "list":
