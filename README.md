@@ -1,4 +1,4 @@
-# simple-chat-system-maindomain
+# simple-chat-system
 SE239 Network Programming project: a simple TCP client–server chat system in python.
 
 Several clients connect to one server over TCP, choose a username, and chat with each other. The server handles each client in its own thread so many users can be connected at the same time.
