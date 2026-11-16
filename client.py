@@ -1,5 +1,5 @@
-
 import socket
+import threading    
 
 HOST = "127.0.0.1"
 PORT = 65432
@@ -55,6 +55,8 @@ def start_client():
     try:
         client.connect((HOST, PORT))
         print("Connected to the server!")
+        threading.Thread(target=receive_message, args=(client,), daemon=True).start()
+        # one thread listens for incoming messages while it waits for you to type.
 
         #Adding the LOGIN section
         username = input("Enter your username: ")
