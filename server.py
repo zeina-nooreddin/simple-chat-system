@@ -19,7 +19,7 @@ def handle_client(conn, addr):
             print(f"[{name}] received from {addr}: {message}")
 
             #including the formatting of the message that proceeds LOGIN
-            if message.startwith("LOGIN"):
+            if message.startswith("LOGIN"):
                 username = message.split(" ",1)[1]
                 conn.sendall(f"OK Welcome {username}\n".encode())
 
