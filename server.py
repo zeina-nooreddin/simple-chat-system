@@ -14,7 +14,14 @@ def handle_client(conn, addr):
             data = conn.recv(1024)          
             if data == b"":                 
                 break
-            print(f"[{name}] received from {addr}: {data.decode()}")
+
+            message = data.decode().strip()
+            print(f"[{name}] received from {addr}: {message}")
+
+            #including the formatting of the message that proceeds LOGIN
+            if message.startwith("LOGIN"):
+                username = message.split(" ",1)[1]
+                conn.sendall(f"OK Welcome {username}\n".encode())
 
     except (ConnectionResetError, ConnectionAbortedError, UnicodeDecodeError) as e:
         print(f"[{name}] error with {addr}: {e}")
