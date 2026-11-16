@@ -33,9 +33,8 @@ Plain-text commands, one per line. The first word is the command and the rest is
 ## Project Structure
 
 ```
-simple-chat-system-maindomain/
+simple-chat-system/
 ├── server.py   # main server, accepts connections, one thread per client
 ├── client.py   # client program
-├── docs/       # proposal, test notes
 └── README.md
 ```
