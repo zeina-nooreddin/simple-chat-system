@@ -55,16 +55,25 @@ def start_client():
     try:
         client.connect((HOST, PORT))
         print("Connected to the server!")
-        threading.Thread(target=receive_message, args=(client,), daemon=True).start()
-        # one thread listens for incoming messages while it waits for you to type.
+        #one thread listens for incoming messages while it waits for you to type.
 
         #Adding the LOGIN section
-        username = input("Enter your username: ")
-        client.sendall(f"LOGIN {username}\n".encode())
+        while True:
+            username = input("Enter your username: ")
+            client.sendall(f"LOGIN {username}\n".encode())
+            response = client.recv(1024).decode().strip()
+            handle_message(response)
+            if response.startswith("OK"):
+                break
+
+        threading.Thread(target=receive_message, args=(client,), daemon=True).start()
+
 
         while True:
             message = input("Enter a message (or 'quit' to exit): ")
-
+            if not message.strip(): #checking input
+                    continue
+            
             if message.lower() == "quit":
                 client.sendall("QUIT\n".encode())
                 break
