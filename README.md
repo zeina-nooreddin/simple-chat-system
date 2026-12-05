@@ -13,6 +13,35 @@ Several clients connect to one server over TCP, choose a username, and chat with
 - Join / leave notifications
 - Clean disconnect and basic error handling
 
+## Requirements
+
+- Python 3
+- No external libraries. Uses the built-in `socket`, `threading`, `queue`, `tkinter` and `datetime` modules.
+- Tkinter comes with the python.org installers for macOS and Windows. Check it with `python3 -m tkinter` (a small test window opens). On Linux: `sudo apt install python3-tk`.
+
+## How to Run
+
+1. Start the server first, in its own terminal:
+   ```bash
+   python3 server.py
+   ```
+   It prints `Server is listening on 127.0.0.1:65432`.
+2. Start each client in a new terminal. Run it 3 times for 3 users.
+   - Graphical client:
+     ```bash
+     python3 client_gui.py
+     ```
+   - Console client (optional, works with the same server):
+     ```bash
+     python3 client.py
+     ```
+3. In the graphical client, type a username and press **Connect**.
+   - Type a message and press **Send** (or Enter) to send it to everyone.
+   - To send a private message, double-click a name in **Online users**, or type `/pm <name> <message>`.
+   - Press **Disconnect** to leave.
+4. In the console client, type `list` to see who is online, `/pm <name> <message>` for a private message, and `quit` to leave.
+5. Stop the server with `Ctrl + C` in the server terminal.
+
 ## Message Format
 
 Plain-text commands, one per line. The first word is the command and the rest is the data.
@@ -36,7 +65,8 @@ Plain-text commands, one per line. The first word is the command and the rest is
 
 ```
 simple-chat-system/
-├── server.py   # main server, accepts connections, one thread per client
-├── client.py   # client program
+├── server.py       # main server, accepts connections, one thread per client
+├── client_gui.py   # graphical client (Tkinter)
+├── client.py       # console client
 └── README.md
 ```
