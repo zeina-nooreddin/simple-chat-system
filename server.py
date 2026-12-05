@@ -1,77 +1,89 @@
-import socket 
+import socket
 import threading
 
-HOST = "127.0.0.1"   
-PORT = 65432      
+HOST = "127.0.0.1"
+PORT = 65432
 
+# everyone who is logged in: {username: connection}
 clients = {}
-clients_lock = threading.Lock()
+clients_lock = threading.Lock()   # so two threads don't change clients at the same time
 
+
+# sends a message to every logged in user except exclude_conn (usually the sender)
 def broadcast(message, exclude_conn=None):
+    # copy the connections first so we don't hold the lock while sending
     with clients_lock:
-        for user_conn in list(clients.values()):
-            if user_conn != exclude_conn:
-                try:
-                    user_conn.sendall((message + "\n").encode())
-                except OSError:
-                    pass
+        connections = list(clients.values())
+    for user_conn in connections:
+        if user_conn != exclude_conn:
+            try:
+                user_conn.sendall((message + "\n").encode())
+            except OSError:
+                pass   # that user already left, skip them
 
+
+# each client gets its own thread running this
 def handle_client(conn, addr):
     name = threading.current_thread().name
     username = None
+    buffer = ""
     print(f"[{name}] connected {addr}")
 
     try:
         while True:
-            data = conn.recv(1024)          
-            if data == b"":                 
+            data = conn.recv(1024)
+            if data == b"":   # client closed the connection
                 break
-            
-            for line in data.decode().splitlines():
+
+            # TCP can split or join messages, so only handle full lines ending in \n
+            buffer += data.decode()
+            while "\n" in buffer:
+                line, buffer = buffer.split("\n", 1)
                 message = line.strip()
                 if not message:
                     continue
-    
+
                 print(f"[{name}] received from {addr}: {message}")
                 parts = message.split(" ", 1)
                 command = parts[0].upper()
                 arg = parts[1].strip() if len(parts) > 1 else ""
-                    
-                #When the user logs in
+
+                # LOGIN <username>
                 if command == "LOGIN":
                     if username is not None:
-                        conn.sendall(b"ERROR Already logged in\n") #handling the error of having already logged in
+                        conn.sendall(b"ERROR Already logged in\n")
                     elif not arg or " " in arg:
-                        conn.sendall(b"ERROR Invalid or empty username\n") #Invalid username error
+                        conn.sendall(b"ERROR Invalid or empty username\n")
                     else:
                         with clients_lock:
                             if arg in clients:
-                                conn.sendall(b"ERROR Username already taken\n") #username already taken
-                                continue
+                                conn.sendall(b"ERROR Username already taken\n")
+                                continue   # skip the welcome below
                             clients[arg] = conn
                             username = arg
-    
+
                         conn.sendall(f"OK Welcome {username}\n".encode())
                         print(f"JOINED {username}")
                         broadcast(f"JOINED {username}", exclude_conn=conn)
-                    
+
+                # every other command needs a login first
                 elif username is None:
                     conn.sendall(b"ERROR Must LOGIN first\n")
-    
-                #To list the online users:
+
+                # LIST -> USERS name1,name2,...
                 elif command == "LIST":
                     with clients_lock:
                         user_list = ",".join(clients.keys())
                     conn.sendall(f"USERS {user_list}\n".encode())
-    
-                #broadcasting the message to users
+
+                # MSG <text> goes to everyone else
                 elif command == "MSG":
-                    if not arg: #If the message was empty
-                        conn.sendall(b"ERROR Message cannot be empty\n") 
+                    if not arg:
+                        conn.sendall(b"ERROR Message cannot be empty\n")
                     else:
                         broadcast(f"MSG {username} {arg}", exclude_conn=conn)
-    
-                #Private (one-to-one) message to a single user
+
+                # PM <username> <text> goes to one user only
                 elif command == "PM":
                     pm_parts = arg.split(" ", 1)
                     if len(pm_parts) < 2:
@@ -88,23 +100,22 @@ def handle_client(conn, addr):
                             except OSError:
                                 conn.sendall(f"ERROR Could not deliver message to '{target}'\n".encode())
 
-                #Quitting and disconnection
+                # QUIT -> say goodbye, the finally block does the cleanup
                 elif command == "QUIT":
                     conn.sendall(b"OK Goodbye\n")
                     return
-    
-                #Handling an unknown command error
+
                 else:
                     conn.sendall(f"ERROR Unknown command '{command}'\n".encode())
 
-
-    except (ConnectionResetError, ConnectionAbortedError, UnicodeDecodeError) as e:
+    # sudden disconnect or bytes that aren't text
+    except (OSError, UnicodeDecodeError) as e:
         print(f"[{name}] error with {addr}: {e}")
     finally:
+        # take the user off the list and tell everyone they left
         if username:
             with clients_lock:
-                if clients.get(username) == conn:
-                    del clients[username]
+                del clients[username]
             print(f"LEFT {username}")
             broadcast(f"LEFT {username}", exclude_conn=conn)
         conn.close()
@@ -112,19 +123,20 @@ def handle_client(conn, addr):
 
 
 def start_server():
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)   
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  
-    server.bind((HOST, PORT))   
-    server.listen()             
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)   # TCP
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)  # lets us restart on the same port right away
+    server.bind((HOST, PORT))
+    server.listen()
     print(f"Server is listening on {HOST}:{PORT}")
 
     try:
         while True:
-            conn, addr = server.accept()   
+            conn, addr = server.accept()
+            # new thread for every client so nobody has to wait
             thread = threading.Thread(target=handle_client, args=(conn, addr), daemon=True)
-            thread.start()                  
-    except KeyboardInterrupt:
-        print("\nServer is stopping...")   
+            thread.start()
+    except KeyboardInterrupt:   # Ctrl+C
+        print("\nServer is stopping...")
     finally:
         server.close()
 

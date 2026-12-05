@@ -8,19 +8,19 @@ from datetime import datetime
 HOST = "127.0.0.1"
 PORT = 65432
 
-events = queue.Queue()   # the network thread puts events here, the GUI thread reads them
-sock = None              # the connection to the server (None when offline)
-username = None          # our username once the server accepts the login
+events = queue.Queue()   # network thread puts events in, GUI thread takes them out
+sock = None              # our connection to the server, None when offline
+username = None          # set once the server accepts our login
 
 
-#Returns the current time as HH:MM, shown next to each chat message
+# time shown next to each chat message, e.g. 14:05
 def current_time():
     return datetime.now().strftime("%H:%M")
 
 
-# ---------------- NETWORK THREAD (may block, never touches the window) ----------------
+# ---- network thread: can block, never touches the window ----
 
-#Connects to the server, logs in, then puts every line it receives into the queue
+# connects, sends LOGIN, then puts every line from the server into the queue
 def network_worker(name):
     try:
         s = socket.create_connection((HOST, PORT), timeout=5)
@@ -32,16 +32,16 @@ def network_worker(name):
     events.put(("connected", s))
     s.sendall(f"LOGIN {name}\n".encode())
     try:
-        for line in s.makefile("r"):          # waits for each full line from the server
+        for line in s.makefile("r"):          # reads one full line at a time
             events.put(("line", line.rstrip("\n")))
     except OSError:
         pass
     events.put(("closed", None))
 
 
-# ---------------- GUI THREAD (the only thread that changes widgets) ----------------
+# ---- GUI thread: the only one allowed to change the window ----
 
-#Adds one line to the chat box, in a colour if a tag is given
+# adds a line to the chat box (tag = colour)
 def show(text, tag=None):
     chat_box.config(state="normal")
     chat_box.insert(tk.END, text + "\n", tag)
@@ -49,7 +49,7 @@ def show(text, tag=None):
     chat_box.config(state="disabled")
 
 
-#Sends one command line to the server
+# sends one line to the server
 def send_line(text):
     if sock is None:
         return
@@ -59,7 +59,7 @@ def send_line(text):
         show("Connection lost.", "error")
 
 
-#Enables or disables buttons depending on whether we are logged in
+# greys out the right buttons depending on if we're logged in
 def set_online(online):
     login_state = "disabled" if online else "normal"
     chat_state = "normal" if online else "disabled"
@@ -70,7 +70,7 @@ def set_online(online):
     send_button.config(state=chat_state)
 
 
-#Connect button: start the network thread, or retry LOGIN if the name was rejected
+# Connect button. if we're already connected (name was taken), just try LOGIN again
 def connect():
     name = name_entry.get().strip()
     if not name:
@@ -83,12 +83,12 @@ def connect():
         send_line(f"LOGIN {name}")
 
 
-#Disconnect button: tell the server we are leaving
+# Disconnect button
 def disconnect():
     send_line("QUIT")
 
 
-#Send button / Enter key: send a public message, or a private one with /pm
+# Send button or Enter. "/pm name text" sends a private message
 def send_chat(event=None):
     text = message_entry.get().strip()
     if not text or username is None:
@@ -102,11 +102,12 @@ def send_chat(event=None):
         show(f"[{current_time()}] (private to {parts[0]}) You: {parts[1]}", "private")
     else:
         send_line(f"MSG {text}")
+        # the server doesn't send our own message back, so show it ourselves
         show(f"[{current_time()}] You: {text}", "me")
     message_entry.delete(0, tk.END)
 
 
-#Double-clicking a name in the online list starts a private message to them
+# double-click a name to start a /pm to them
 def start_private(event):
     selection = users_list.curselection()
     if selection:
@@ -115,7 +116,7 @@ def start_private(event):
         message_entry.focus()
 
 
-#Handles one line from the server (same message format as the console client)
+# same idea as handle_message in client.py, but shows it in the window
 def handle_line(line):
     global username
     section = line.split(" ", 1)
@@ -151,7 +152,7 @@ def handle_line(line):
         show(line)
 
 
-#Runs every 100 ms in the GUI thread and handles everything the network thread queued
+# runs every 100ms and handles whatever the network thread put in the queue
 def poll_events():
     global sock, username
     while not events.empty():
@@ -175,13 +176,13 @@ def poll_events():
     root.after(100, poll_events)
 
 
-#Closing the window: leave the chat properly first
+# when the window is closed, send QUIT first
 def on_close():
     send_line("QUIT")
     root.destroy()
 
 
-# ---------------- WINDOW LAYOUT ----------------
+# ---- window layout ----
 
 root = tk.Tk()
 root.title("Simple Chat System")

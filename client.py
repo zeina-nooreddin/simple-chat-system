@@ -5,37 +5,38 @@ from datetime import datetime
 HOST = "127.0.0.1"
 PORT = 65432
 
-#This method continously listens to any incoming messages and formats them
+# runs in its own thread and keeps reading what the server sends
 def receive_message(client):
-    buffer = " " #initialising the buffer 
+    buffer = ""
     while True:
         try:
-            data = client.recv(1024).decode() #Storing recieved data
-            if not data: #exception handling
+            data = client.recv(1024).decode()
+            if not data:   # empty means the server closed the connection
                 print("\nServer closed the connection.")
                 break
 
-            buffer += data #incrementing the buffer to include the data
-            while "\n" in buffer: #Creating a condition when having a new line
+            # messages end with \n, so only handle complete lines
+            buffer += data
+            while "\n" in buffer:
                 line, buffer = buffer.split("\n",1)
                 handle_message(line.strip())
-        except (ConnectionResetError, OSError):
+        except OSError:
             break
             
-#Returns the current time as HH:MM, shown next to each chat message
+# time shown next to each chat message, e.g. 14:05
 def current_time():
     return datetime.now().strftime("%H:%M")
 
-#This method handles the incoming messages from the server amd parses them
+# turns a line from the server into something readable, e.g. "MSG hoor hi" -> "hoor: hi"
 def handle_message(line):
     if not line:
         return
 
+    # first word is the command, the rest is the data
     section = line.split(" ",1)
     command = section[0]
     data = section[1] if len(section)>1 else ""
 
-    #Now to format the messages:
     if command == "OK":
         print(f"\n[Server]: {data}")
     elif command == "ERROR":
@@ -65,9 +66,8 @@ def start_client():
     try:
         client.connect((HOST, PORT))
         print("Connected to the server!")
-        #one thread listens for incoming messages while it waits for you to type.
 
-        #Adding the LOGIN section
+        # keep asking for a username until the server says OK
         while True:
             username = input("Enter your username: ")
             client.sendall(f"LOGIN {username}\n".encode())
@@ -76,12 +76,13 @@ def start_client():
             if response.startswith("OK"):
                 break
 
+        # now listen in the background while we type
         threading.Thread(target=receive_message, args=(client,), daemon=True).start()
 
 
         while True:
             message = input("Enter a message ('/pm <name> <text>' for private, 'list', or 'quit'): ")
-            if not message.strip(): #checking input
+            if not message.strip():   # ignore empty input
                     continue
             
             if message.lower() == "quit":
