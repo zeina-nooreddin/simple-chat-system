@@ -71,6 +71,23 @@ def handle_client(conn, addr):
                     else:
                         broadcast(f"MSG {username} {arg}", exclude_conn=conn)
     
+                #Private (one-to-one) message to a single user
+                elif command == "PM":
+                    pm_parts = arg.split(" ", 1)
+                    if len(pm_parts) < 2:
+                        conn.sendall(b"ERROR Usage: PM <username> <message>\n")
+                    else:
+                        target, text = pm_parts
+                        with clients_lock:
+                            target_conn = clients.get(target)
+                        if target_conn is None:
+                            conn.sendall(f"ERROR User '{target}' is not online\n".encode())
+                        else:
+                            try:
+                                target_conn.sendall(f"PM {username} {text}\n".encode())
+                            except OSError:
+                                conn.sendall(f"ERROR Could not deliver message to '{target}'\n".encode())
+
                 #Quitting and disconnection
                 elif command == "QUIT":
                     conn.sendall(b"OK Goodbye\n")

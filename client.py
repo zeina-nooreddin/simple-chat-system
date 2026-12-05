@@ -1,5 +1,6 @@
 import socket
 import threading    
+from datetime import datetime
 
 HOST = "127.0.0.1"
 PORT = 65432
@@ -21,6 +22,10 @@ def receive_message(client):
         except (ConnectionResetError, OSError):
             break
             
+#Returns the current time as HH:MM, shown next to each chat message
+def current_time():
+    return datetime.now().strftime("%H:%M")
+
 #This method handles the incoming messages from the server amd parses them
 def handle_message(line):
     if not line:
@@ -39,7 +44,12 @@ def handle_message(line):
         msg_section = data.split(" ",1)
         if len(msg_section) == 2:
             sender, text = msg_section
-            print(f"\n{sender}: {text}")
+            print(f"\n[{current_time()}] {sender}: {text}")
+    elif command == "PM":
+        pm_section = data.split(" ",1)
+        if len(pm_section) == 2:
+            sender, text = pm_section
+            print(f"\n[{current_time()}] (private) {sender}: {text}")
     elif command == "USERS":
         print(f"\n[Online Users]: {data}")
     elif command == "JOINED":
@@ -70,7 +80,7 @@ def start_client():
 
 
         while True:
-            message = input("Enter a message (or 'quit' to exit): ")
+            message = input("Enter a message ('/pm <name> <text>' for private, 'list', or 'quit'): ")
             if not message.strip(): #checking input
                     continue
             
@@ -80,6 +90,8 @@ def start_client():
 
             if message.lower() == "list":
                 new_message = "LIST\n"
+            elif message.lower().startswith("/pm "):
+                new_message = f"PM {message[4:]}\n"
             else:
                 new_message = f"MSG {message}\n"
 
