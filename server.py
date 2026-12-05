@@ -5,7 +5,7 @@ HOST = "127.0.0.1"
 PORT = 65432      
 
 clients = {}
-clients_lock = threading_Lock()
+clients_lock = threading.Lock()
 
 def broadcast(message, exclude_conn=None):
     with clients_lock:
@@ -27,33 +27,33 @@ def handle_client(conn, addr):
             if data == b"":                 
                 break
             
-        for line in data.decode().splitlines():
-            message = line.strip()
-            if not message:
-                continue
+            for line in data.decode().splitlines():
+                message = line.strip()
+                if not message:
+                    continue
     
-            print(f"[{name}] received from {addr}: {message}")
-            parts = message.split(" ", 1)
-            command = parts[0].upper()
-            arg = parts[1].strip() if len(parts) > 1 else ""
+                print(f"[{name}] received from {addr}: {message}")
+                parts = message.split(" ", 1)
+                command = parts[0].upper()
+                arg = parts[1].strip() if len(parts) > 1 else ""
                     
-            #When the user logs in
-            if command == "LOGIN":
-                if username is not None:
-                    conn.sendall(b"ERROR Already logged in\n") #handling the error of having already logged in
-                elif not arg or " " in arg:
-                    conn.sendall(b"ERROR Invalid or empty username\n") #Invalid username error
-                else:
-                    with clients_lock:
-                        if arg in clients:
-                            conn.sendall(b"ERROR Username already taken\n") #username already taken
-                            continue
-                        clients[arg] = conn
-                        username = arg
+                #When the user logs in
+                if command == "LOGIN":
+                    if username is not None:
+                        conn.sendall(b"ERROR Already logged in\n") #handling the error of having already logged in
+                    elif not arg or " " in arg:
+                        conn.sendall(b"ERROR Invalid or empty username\n") #Invalid username error
+                    else:
+                        with clients_lock:
+                            if arg in clients:
+                                conn.sendall(b"ERROR Username already taken\n") #username already taken
+                                continue
+                            clients[arg] = conn
+                            username = arg
     
-                    conn.sendall(f"OK Welcome {username}\n".encode())
-                    print(f"JOINED {username}")
-                    broadcast(f"JOINED {username}", exclude_conn=conn)
+                        conn.sendall(f"OK Welcome {username}\n".encode())
+                        print(f"JOINED {username}")
+                        broadcast(f"JOINED {username}", exclude_conn=conn)
                     
                 elif username is None:
                     conn.sendall(b"ERROR Must LOGIN first\n")
@@ -85,11 +85,11 @@ def handle_client(conn, addr):
         print(f"[{name}] error with {addr}: {e}")
     finally:
         if username:
-        with clients_lock:
-            if clients.get(username) == conn:
-                del clients[username]
-        print(f"LEFT {username}")
-        broadcast(f"LEFT {username}", exclude_conn=conn)
+            with clients_lock:
+                if clients.get(username) == conn:
+                    del clients[username]
+            print(f"LEFT {username}")
+            broadcast(f"LEFT {username}", exclude_conn=conn)
         conn.close()
         print(f"[{name}] finished {addr} (active threads: {threading.active_count()})")
 
